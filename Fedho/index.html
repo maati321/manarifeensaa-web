@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="om">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mana Rifeensaa Fedhoo</title>
+    <style>
+        :root { --primary: #1a2a6c; --accent: #f2a900; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 10px; display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 450px; background: white; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; }
+        .header { background: var(--primary); color: white; padding: 25px 20px; text-align: center; }
+        .header h1 { margin: 0; font-size: 24px; }
+        .header p { margin: 8px 0 0; color: var(--accent); font-weight: bold; }
+        .content { padding: 20px; }
+        
+        .price-section { margin-top: 25px; border-top: 2px solid #eee; padding-top: 15px; }
+        .price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .price-box { background: #fffde7; border: 1px solid #ffe082; padding: 8px; border-radius: 8px; text-align: center; font-size: 13px; }
+
+        label { display: block; margin-top: 12px; font-weight: bold; }
+        input, select { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        
+        button { width: 100%; padding: 14px; margin-top: 15px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-book { background: var(--primary); color: white; }
+        .btn-admin-link { background: none; color: #888; text-decoration: underline; font-size: 12px; border:none; cursor:pointer; }
+        .btn-save { background: #28a745; color: white; }
+        .btn-danger { background: #dc3545; color: white; }
+
+        .booking-list { margin-top: 20px; background: #f1f3f5; padding: 15px; border-radius: 12px; }
+        .booking-item { background: white; padding: 10px; margin-bottom: 8px; border-left: 5px solid var(--primary); border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .time-badge { background: var(--accent); color: #000; padding: 3px 8px; border-radius: 5px; font-weight: bold; }
+
+        .admin-archive { background: #fff3cd; padding: 10px; border-radius: 8px; margin-top: 15px; border: 1px solid #ffeeba; }
+        .hidden { display: none; }
+        .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">
+        <h1>Mana Rifeensaa FEDHO</h1>
+        <p>Baga Nagaan Dhuftan!</p>
+    </div>
+
+    <div class="content">
+        <div id="customerSection">
+            <label>Maqaa Keessan</label>
+            <input type="text" id="custName" placeholder="Maqaa kee...">
+
+            <label>Gosa Rifeensaa</label>
+            <select id="serviceType" onchange="updatePriceLabel()"></select>
+
+            <label>Stylist (Ogeessa)</label>
+            <select id="stylist">
+                <option value="Fiqiruu">Fiqiruu</option>
+                <option value="Tamoo">Tamoo</option>
+                <option value="Biqilaa">Biqilaa</option>
+            </select>
+
+            <label>Sa'aatii</label>
+            <input type="time" id="custTime">
+            <p id="priceLabel" style="color: #28a745; font-weight: bold; text-align: center; margin-top: 5px;"></p>
+
+            <button class="btn-book" onclick="addBooking()">Tartiiba Qabadhu</button>
+
+            <div class="booking-list">
+                <h4 style="margin:0 0 10px 0;">Tartiiba Ammaa (Sa'a 24):</h4>
+                <div id="publicList">Tartiibni hin jiru.</div>
+            </div>
+
+            <div class="price-section">
+                <div id="priceDisplay" class="price-grid"></div>
+            </div>
+
+            <button class="btn-admin-link" onclick="showSection('loginSection')">Admin Dashboard</button>
+        </div>
+
+        <div id="loginSection" class="hidden">
+            <h3>Admin Login</h3>
+            <input type="password" id="adminPass" placeholder="Password">
+            <button class="btn-book" onclick="checkLogin()">Seeni</button>
+            <button class="btn-admin-link" onclick="showSection('customerSection')">Duubatti</button>
+        </div>
+
+        <div id="adminDashboard" class="hidden">
+            <h3>Admin Control Panel</h3>
+            <div id="adminInputs" class="admin-grid"></div>
+            <button class="btn-save" onclick="saveAdminSettings()">Settings Save Godhi</button>
+            
+            <hr>
+            <h4>Galmee Tartiiba Hunda (Archive)</h4>
+            <div id="adminFullList" class="admin-archive"></div>
+            
+            <button class="btn-danger" style="margin-top: 20px;" onclick="clearAllData()">Hunda Qulqulleessi</button>
+            <button class="btn-book" style="background:#6c757d;" onclick="showSection('customerSection')">Logout</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let services = JSON.parse(localStorage.getItem('fedhoo_services')) || [
+        {name: "Box 1", price: "0"}, {name: "Box 2", price: "0"},
+        {name: "Box 3", price: "0"}, {name: "Box 4", price: "0"},
+        {name: "Box 5", price: "0"}, {name: "Box 6", price: "0"}
+    ];
+    let bookings = JSON.parse(localStorage.getItem('fedhoo_bookings')) || [];
+
+    function init() {
+        renderPrices();
+        renderPublicList();
+        renderAdminInputs();
+    }
+
+    function renderPrices() {
+        const grid = document.getElementById('priceDisplay');
+        const select = document.getElementById('serviceType');
+        grid.innerHTML = "";
+        select.innerHTML = "<option value=''>Gosa Filadhu...</option>";
+        services.forEach(s => {
+            if(s.name && s.name !== "Box") {
+                grid.innerHTML += `<div class="price-box"><b>${s.name}</b><br>${s.price} ETB</div>`;
+                select.innerHTML += `<option value="${s.price}">${s.name}</option>`;
+            }
+        });
+    }
+
+    function updatePriceLabel() {
+        const p = document.getElementById('serviceType').value;
+        document.getElementById('priceLabel').innerText = p ? `Gatiin: ${p} ETB` : "";
+    }
+
+    function addBooking() {
+        const name = document.getElementById('custName').value;
+        const time = document.getElementById('custTime').value;
+        const stylist = document.getElementById('stylist').value;
+        const typeIdx = document.getElementById('serviceType');
+        const typeName = typeIdx.options[typeIdx.selectedIndex].text;
+
+        if(!name || !time || typeIdx.value === "") return alert("Hunda guuti!");
+
+        // 10-minute conflict check
+        const conflict = bookings.some(b => {
+            let [h1, m1] = b.time.split(':').map(Number);
+            let [h2, m2] = time.split(':').map(Number);
+            return Math.abs((h1 * 60 + m1) - (h2 * 60 + m2)) < 10;
+        });
+
+        if(conflict) return alert("Beellamni biraa dhiyoo jira (Daqiiqaa 10 fageessi)!");
+
+        bookings.push({ id: Date.now(), name, time, stylist, type: typeName, dateStr: new Date().toLocaleDateString() });
+        localStorage.setItem('fedhoo_bookings', JSON.stringify(bookings));
+        renderPublicList();
+        alert("Baga nagaan qabatte " + name + "!");
+        document.getElementById('custName').value = "";
+    }
+
+    // TARTIIBA MAAMMILLI ARGU (Sa'a 24 qofa)
+    function renderPublicList() {
+        const list = document.getElementById('publicList');
+        const now = Date.now();
+        // 24 hours = 86400000 ms
+        const activeBookings = bookings.filter(b => (now - b.id) < 86400000);
+        
+        list.innerHTML = activeBookings.length ? "" : "Tartiibni hin jiru.";
+        activeBookings.sort((a, b) => a.time.localeCompare(b.time)).forEach(b => {
+            list.innerHTML += `
+                <div class="booking-item">
+                    <div><b>${b.name}</b><br><small>${b.stylist}</small></div>
+                    <div class="time-badge">${b.time}</div>
+                </div>`;
+        });
+    }
+
+    // TARTIIBA ADMIN QOFTI ARGU (Hunda)
+    function renderAdminList() {
+        const adminList = document.getElementById('adminFullList');
+        adminList.innerHTML = bookings.length ? "" : "Galmeen duwwaa dha.";
+        
+        // Admin-ni hunda argu danda'a (kan sa'a 24 darbes dabalatee)
+        bookings.slice().reverse().forEach(b => {
+            adminList.innerHTML += `
+                <div style="border-bottom:1px solid #ccc; padding:5px; font-size:12px;">
+                    [${b.dateStr}] <b>${b.time}</b> - ${b.name} (${b.type}) -> ${b.stylist}
+                </div>`;
+        });
+    }
+
+    function renderAdminInputs() {
+        const container = document.getElementById('adminInputs');
+        container.innerHTML = "";
+        services.forEach((s, i) => {
+            container.innerHTML += `
+                <div style="background:#eee; padding:5px; border-radius:5px;">
+                    <input type="text" id="n${i}" value="${s.name}" placeholder="Gosa">
+                    <input type="number" id="p${i}" value="${s.price}" placeholder="Gatii">
+                </div>`;
+        });
+    }
+
+    function saveAdminSettings() {
+        for(let i=0; i<6; i++) {
+            services[i].name = document.getElementById(`n${i}`).value;
+            services[i].price = document.getElementById(`p${i}`).value;
+        }
+        localStorage.setItem('fedhoo_services', JSON.stringify(services));
+        renderPrices();
+        alert("Settings haaraa ol-ka'ameera!");
+    }
+
+    function checkLogin() {
+        if(document.getElementById('adminPass').value === 'f321') {
+            showSection('adminDashboard');
+            renderAdminList();
+        } else {
+            alert("Password dogoggora!");
+        }
+        document.getElementById('adminPass').value = "";
+    }
+
+    function showSection(id) {
+        document.getElementById('customerSection').classList.add('hidden');
+        document.getElementById('loginSection').classList.add('hidden');
+        document.getElementById('adminDashboard').classList.add('hidden');
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function clearAllData() {
+        if(confirm("Tartiiba hunda (archive dabalatee) haquu barbaadda?")) {
+            bookings = [];
+            localStorage.setItem('fedhoo_bookings', "[]");
+            renderPublicList();
+            renderAdminList();
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
